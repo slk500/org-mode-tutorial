@@ -1558,7 +1558,11 @@
       if (solvedOnce && !solved.has(currentIdx)) {
         solved.add(currentIdx);
         renderTabs();
-        if (solved.size === LESSONS.length) celebrate();
+        track("solved", currentIdx + 1, lesson.tab);
+        if (solved.size === LESSONS.length) {
+          track("completed");
+          celebrate();
+        }
       }
       showResult(currentStep !== -1 ? "" : solvedOnce ? "solved" : "stuck");
     }
@@ -1624,6 +1628,8 @@
         const lines = allLines();
         finalDocs[LESSONS[currentIdx].tab] = lines.slice(0, lines.findLastIndex(t => t.trim()) + 1);
       }
+      // Reset reloads the same lesson; only a switch counts as opening it
+      if (idx !== currentIdx) track("open", idx + 1, LESSONS[idx].tab);
       currentIdx = idx;
       const get = (value, doc) => typeof value === "function" ? value(doc) : value;
       const lesson = LESSONS[idx];
@@ -1668,6 +1674,19 @@
     function closeCelebrate() {
       celebrateEl.hidden = true;
       editor.focus();
+    }
+
+    /* ---------- Anonymous usage stats ---------- */
+
+    // A random visitor id kept in this browser; events are sent to track.php
+    let visitorId = Math.random().toString(36).slice(2, 14);
+    try {
+      visitorId = localStorage.orgTutorialId ||= visitorId;
+    } catch { /* storage is blocked: a new id on each visit */ }
+
+    function track(event, lesson = 0, name = "") {
+      if (location.protocol === "file:" || !navigator.sendBeacon) return;
+      navigator.sendBeacon("track.php", new URLSearchParams({ id: visitorId, e: event, l: lesson, n: name }));
     }
 
     /* ---------- Keyboard, toolbar and keystroke display ---------- */
@@ -1770,6 +1789,7 @@
     celebrateEl.onkeydown = e => { if (e.key === "Escape") closeCelebrate(); };
 
     loadLesson(0);
+    track("visit", LESSONS.length);
   </script>
 </body>
 </html>
