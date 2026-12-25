@@ -1,0 +1,1775 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Org mode tutorial</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      /* doom-ayu-dark palette + custom colors from my-new-init.el / early-init.el */
+      --bg: #0d1017;           /* common-bg */
+      --panel: #131721;        /* common-line / corfu-default */
+      --panel-hover: #1f2f45;  /* corfu-current */
+      --selection: rgba(27, 58, 91, 0.78); /* editor-selection-active #1B3A5B */
+      --border: #2a364a;       /* corfu-border */
+      --text: #bfbdb6;         /* common-fg */
+      --muted: #565b66;        /* common-ui */
+      --bright: #e6e4dc;
+      --button: #171c28;
+      --comment: #475266;      /* syntax-comment / org-headline-done */
+      --accent: #59c2ff;       /* syntax-entity / cursor / corfu-bar */
+      --gold: #e6b450;         /* common-accent */
+      --yellow: #ffb454;       /* syntax-func */
+      --green: #7fd962;        /* syntax-string */
+      --orange: #ff8f40;       /* syntax-keyword */
+      --magenta: #d2a6ff;      /* syntax-constant */
+      --cyan: #39bae6;         /* syntax-tag */
+      --red: #f07178;          /* syntax-markup */
+      --font-mono: "DejaVu Sans Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    /* The layout is designed in px for ~1250px wide screens; on bigger
+       screens scale it up so nobody has to zoom the browser by hand */
+    :root { --ui-zoom: 1; }
+    @media (min-width: 1550px) and (min-height: 720px) { :root { --ui-zoom: 1.25; } }
+    @media (min-width: 1850px) and (min-height: 850px) { :root { --ui-zoom: 1.5; } }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+    .app {
+      width: 100%;
+      max-width: 1200px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      zoom: var(--ui-zoom);
+      /* Zoom scales vh too, so divide it back out to fit the viewport */
+      height: calc((100vh - 48px) / var(--ui-zoom));
+    }
+    /* The three framed boxes */
+    .toolbar,
+    .mission-bar,
+    .steps {
+      flex-shrink: 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+    .toolbar {
+      overflow: hidden;
+    }
+    /* Each group draws its separator on the left; the negative margin
+       pushes the first separator of every wrapped row out of view */
+    .toolbar-inner {
+      display: flex;
+      flex-wrap: wrap;
+      row-gap: 12px;
+      margin-left: -15px;
+    }
+    .group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border-left: 1px solid var(--border);
+      padding-left: 14px;
+      margin-right: 14px;
+    }
+    /* Document (Reset) always sits at the right end of the toolbar */
+    .group:last-child {
+      margin-left: auto;
+      margin-right: 0;
+    }
+    .label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .group-buttons {
+      display: grid;
+      gap: 6px;
+    }
+    .group-buttons button,
+    #btn-check {
+      justify-content: space-between;
+    }
+    .group-buttons #btn-reset {
+      justify-content: center;
+    }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 36px);
+      gap: 6px;
+    }
+    .dpad button {
+      justify-content: center;
+      padding: 6px 0;
+    }
+    .dpad .up { grid-column: 2; grid-row: 1; }
+    .dpad .left { grid-column: 1; grid-row: 2; }
+    .dpad .down { grid-column: 2; grid-row: 2; }
+    .dpad .right { grid-column: 3; grid-row: 2; }
+    /* Crosses shrink to the arrows revealed so far */
+    .dpad:has(.left.concealed) { grid-template-columns: 36px; }
+    .dpad:has(.left.concealed) :is(.up, .down) { grid-column: 1; }
+    .dpad:has(.up.concealed) { grid-template-columns: repeat(2, 36px); }
+    .dpad:has(.up.concealed) .left { grid-column: 1; grid-row: 1; }
+    .dpad:has(.up.concealed) .right { grid-column: 2; grid-row: 1; }
+    /* Modifier keycap in front of an arrow cross: [Alt] + arrows */
+    .combo {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      align-self: center;
+    }
+    .mod {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 10px;
+      line-height: 17px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text);
+      background: var(--button);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .plus {
+      color: var(--muted);
+    }
+    .status-body {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    /* Toolbar buttons are revealed puzzle by puzzle */
+    .toolbar .concealed,
+    .group:not(:has(button:not(.concealed))) { display: none; }
+    .toolbar .fresh { animation: reveal 0.6s ease-out; }
+    @keyframes reveal {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: none; }
+    }
+    .status-side {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .state-hint > span { display: block; }
+    .state-hint {
+      font-size: 11px;
+      line-height: 1.35;
+      color: var(--muted);
+    }
+    .state-hint b {
+      font-family: var(--font-mono);
+      font-weight: normal;
+      color: var(--text);
+    }
+
+    /* Mission text on the left, lesson tabs on the right */
+    .mission-bar {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .mission-bar.solved {
+      border-color: rgba(127, 217, 98, 0.45);
+    }
+    .lessons {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 345px;
+      flex-shrink: 0;
+      border-left: 1px solid var(--border);
+      padding-left: 14px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tab {
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+    .tab .tab-num {
+      font-family: var(--font-mono);
+      color: var(--muted);
+    }
+    .tab.active {
+      border-color: var(--accent);
+      background: rgba(89, 194, 255, 0.1);
+      color: #ffffff;
+    }
+    .tab.done .tab-num {
+      color: var(--green);
+    }
+    .mission {
+      flex: 1;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--bright);
+    }
+    .mission code,
+    .step-text code {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--yellow);
+      white-space: pre;
+    }
+
+    /* Editor (left) + Steps panel (right) */
+    .work {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      gap: 10px;
+    }
+    .steps {
+      width: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 14px;
+      overflow: auto;
+    }
+    .steps-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .steps-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .step-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .step {
+      display: flex;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      opacity: 0.45;
+    }
+    .step.current {
+      opacity: 1;
+      border-color: var(--accent);
+      background: rgba(89, 194, 255, 0.08);
+    }
+    .step.done {
+      opacity: 0.6;
+    }
+    .step-num {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .step.current .step-num {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .step.done .step-num {
+      border-color: var(--green);
+      background: rgba(127, 217, 98, 0.14);
+      color: var(--green);
+    }
+    .step-body {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .step-text {
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--bright);
+    }
+    .step.done .step-text {
+      text-decoration: line-through;
+      text-decoration-color: var(--muted);
+    }
+    .step-keys {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .step.done .step-keys {
+      display: none;
+    }
+    kbd.cap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 32px;
+      height: 32px;
+      padding: 0 8px;
+      background: var(--button);
+      border: 1px solid var(--border);
+      border-bottom-width: 3px;
+      border-radius: 6px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 15px;
+      color: var(--text);
+    }
+    .step.current kbd.cap {
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .step-keys .times {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--gold);
+      margin-left: 2px;
+    }
+    .steps-solved {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid rgba(127, 217, 98, 0.45);
+      border-radius: 6px;
+      background: rgba(127, 217, 98, 0.08);
+      color: var(--green);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .steps-solved.visible {
+      display: flex;
+    }
+    .steps-solved button {
+      align-self: flex-start;
+      background: rgba(127, 217, 98, 0.16);
+      border-color: var(--green);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .steps-solved .solved-note {
+      font-size: 12px;
+      font-weight: normal;
+      color: var(--muted);
+    }
+    .steps-note {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    /* Keystroke visualizer: shows the shortcut that was just used */
+    .keyviz {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 6px 10px;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .keyviz-keys {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+    .keyviz-keys.show {
+      opacity: 1;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(89, 194, 255, 0); }
+      50% { box-shadow: 0 0 0 3px rgba(89, 194, 255, 0.4); }
+    }
+    button.pulse,
+    .mod.pulse {
+      border-color: var(--accent);
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+    @media (max-width: 900px) {
+      .app {
+        height: auto;
+      }
+      .work {
+        flex-direction: column;
+      }
+      .editor-wrap {
+        flex: none;
+        height: 300px;
+      }
+      .steps {
+        width: auto;
+      }
+      .mission-bar {
+        flex-direction: column;
+      }
+      .lessons {
+        width: auto;
+        border-left: 0;
+        padding-left: 0;
+      }
+    }
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--button);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    button:hover {
+      background: var(--panel-hover);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    /* Hovering an arrow highlights the whole shortcut: [Alt] + [↑] */
+    .combo:has(.dpad button:hover) .mod {
+      background: var(--panel-hover);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .combo:has(.dpad button:hover) .plus {
+      color: var(--text);
+    }
+    button kbd {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    button:hover kbd {
+      color: var(--text);
+      border-color: var(--accent);
+    }
+    button .arrow {
+      font-size: 17px;
+      line-height: 1;
+    }
+    .cb-sample {
+      font-family: var(--font-mono);
+      white-space: pre;
+    }
+
+    /* Layered editor: syntax highlighting underneath a transparent textarea */
+    .editor-wrap {
+      position: relative;
+      display: grid;
+      flex: 1;
+      min-height: 220px;
+      overflow: hidden;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .editor-wrap:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(89, 194, 255, 0.25);
+    }
+    .backdrop,
+    textarea {
+      grid-area: 1 / 1;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 14px 16px;
+      border: 0;
+      font-family: var(--font-mono);
+      font-size: 15px;
+      line-height: 1.55;
+      letter-spacing: normal;
+      font-kerning: none;
+      font-variant-ligatures: none;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      word-break: normal;
+      tab-size: 2;
+      overflow: auto;
+      scrollbar-gutter: stable;
+    }
+    .backdrop {
+      pointer-events: none;
+      color: var(--text);
+      user-select: none;
+    }
+    .backdrop .line {
+      position: relative;
+      min-height: 1.55em;
+    }
+    .backdrop .line.active {
+      background: var(--panel);
+    }
+    .backdrop .line.target {
+      background: rgba(89, 194, 255, 0.1);
+    }
+    .backdrop .cursor-here {
+      position: absolute;
+      right: 6px;
+      top: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 12px;
+      color: var(--accent);
+    }
+    textarea {
+      resize: none;
+      background: transparent;
+      color: transparent;
+      caret-color: transparent;
+      outline: none;
+    }
+    textarea::selection {
+      background: var(--selection);
+      color: transparent;
+    }
+
+    /* Org-mode colors in doom-ayu-dark style */
+    .org-l1 { color: var(--accent); }
+    .org-l2 { color: var(--yellow); }
+    .org-l3 { color: var(--magenta); }
+    .org-l4 { color: var(--cyan); }
+    .org-todo { color: var(--orange); }
+    .org-done { color: var(--green); }
+    .org-headline-done { color: var(--comment); }
+    .org-bullet { color: var(--orange); }
+    .org-cb-open { color: var(--gold); }
+    .org-cb-done { color: var(--green); }
+    .org-pri-a { color: var(--red); font-weight: 700; }
+    .org-pri-b { color: var(--gold); font-weight: 700; }
+    .org-pri-c { color: var(--cyan); font-weight: 700; }
+    .org-ellipsis {
+      color: var(--gold);
+      background: #1b2230;
+      border-radius: 3px;
+    }
+    /* Emacs-style block cursor (cursor-type 'box, no blinking) drawn in the backdrop */
+    .backdrop .cursor {
+      background: var(--accent);
+      color: var(--bg) !important;
+    }
+    .backdrop .cursor.blurred {
+      background: transparent;
+      box-shadow: inset 0 0 0 1px var(--accent);
+      color: inherit !important;
+    }
+
+    /* End of the tutorial: congratulations card + confetti */
+    .celebrate {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(13, 16, 23, 0.7);
+    }
+    .celebrate[hidden] { display: none; }
+    .celebrate-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      max-width: 440px;
+      zoom: var(--ui-zoom);
+      padding: 28px 32px;
+      text-align: center;
+      background: var(--panel);
+      border: 1px solid rgba(127, 217, 98, 0.45);
+      border-radius: 12px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+      animation: pop 0.4s ease-out;
+    }
+    .celebrate-card h2 {
+      margin: 0;
+      font-size: 24px;
+      color: var(--green);
+    }
+    .celebrate-card p {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .celebrate-card a {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    @keyframes pop {
+      from { opacity: 0; transform: scale(0.85); }
+      to { opacity: 1; transform: none; }
+    }
+    .confetti {
+      position: fixed;
+      top: -12px;
+      z-index: 11;
+      width: 8px;
+      height: 14px;
+      border-radius: 2px;
+      pointer-events: none;
+      animation: fall linear forwards;
+    }
+    @keyframes fall {
+      to { transform: translate(var(--drift), 105vh) rotate(var(--spin)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="toolbar">
+      <div class="toolbar-inner">
+        <div class="group">
+          <span class="label">Add element</span>
+          <div class="group-buttons">
+            <button id="btn-new">Heading <kbd>Ctrl+Enter</kbd></button>
+            <button id="btn-list">List item <kbd>Alt+Enter</kbd></button>
+          </div>
+        </div>
+        <div class="group">
+          <span class="label">Show / hide content</span>
+          <div class="group-buttons">
+            <button id="btn-fold">Fold / Unfold <kbd>Tab</kbd></button>
+            <button id="btn-fold-all">Fold / Unfold All <kbd>Shift+Tab</kbd></button>
+          </div>
+        </div>
+        <div class="group">
+          <span class="label">Move element</span>
+          <div class="combo">
+            <span class="mod">Alt</span><span class="plus">+</span>
+            <div class="dpad">
+              <button id="btn-up" class="up" title="Move up (Alt+↑)" aria-label="Move up"><span class="arrow">↑</span></button>
+              <button id="btn-left" class="left" title="Move left / promote (left Alt+←)" aria-label="Move left"><span class="arrow">←</span></button>
+              <button id="btn-down" class="down" title="Move down (Alt+↓)" aria-label="Move down"><span class="arrow">↓</span></button>
+              <button id="btn-right" class="right" title="Move right / demote (left Alt+→)" aria-label="Move right"><span class="arrow">→</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="group">
+          <span class="label">Change element status</span>
+          <div class="status-body">
+            <div class="combo">
+              <span class="mod">Shift</span><span class="plus">+</span>
+              <div class="dpad">
+                <button id="btn-pri-up" class="up" title="Raise priority (Shift+↑)" aria-label="Raise priority"><span class="arrow">↑</span></button>
+                <button id="btn-state-prev" class="left" title="Previous state (Shift+←)" aria-label="Previous state"><span class="arrow">←</span></button>
+                <button id="btn-pri-down" class="down" title="Lower priority (Shift+↓)" aria-label="Lower priority"><span class="arrow">↓</span></button>
+                <button id="btn-state-next" class="right" title="Next state (Shift+→)" aria-label="Next state"><span class="arrow">→</span></button>
+              </div>
+            </div>
+            <div class="status-side">
+              <span class="state-hint"><span id="hint-state"><b>← →</b> TODO / DONE<span id="hint-list">, list type</span></span><span id="hint-pri"><b>↑ ↓</b> priority <b>[#A]</b> <b>[#B]</b> <b>[#C]</b></span></span>
+              <button id="btn-check"><span>Checkbox <span class="cb-sample">[ ]/[X]</span></span> <kbd>Ctrl+c Ctrl+c</kbd></button>
+            </div>
+          </div>
+        </div>
+        <div class="group">
+          <span class="label">Document</span>
+          <div class="group-buttons">
+            <button id="btn-reset" title="Start this puzzle again">Reset</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section id="mission-bar" class="mission-bar" aria-label="Mission">
+      <div id="mission" class="mission"></div>
+      <div class="lessons">
+        <span class="label">Lessons</span>
+        <div id="tabs" class="tabs"></div>
+      </div>
+    </section>
+
+    <div class="work">
+      <div class="editor-wrap">
+        <pre id="backdrop" class="backdrop" aria-hidden="true"></pre>
+        <textarea id="editor" spellcheck="false"></textarea>
+      </div>
+
+      <aside class="steps" aria-label="Steps">
+        <div class="steps-head">
+          <span class="label">Steps</span>
+          <span id="steps-count" class="steps-count"></span>
+        </div>
+        <ol id="step-list" class="step-list"></ol>
+        <div id="steps-solved" class="steps-solved"></div>
+        <div class="keyviz">
+          <span>You pressed</span>
+          <span id="keyviz-keys" class="keyviz-keys"></span>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="celebrate" class="celebrate" hidden>
+    <div class="celebrate-card" role="dialog" aria-label="Tutorial completed">
+      <h2>🎉 Congratulations!</h2>
+      <p>You have completed this tutorial.</p>
+      <p>Learn much more about Org-mode at<br><a href="https://orgmode.org/" target="_blank" rel="noopener">orgmode.org</a></p>
+      <button id="btn-celebrate-close" type="button">Keep playing</button>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const editor = $("editor");
+    const backdrop = $("backdrop");
+
+    /* ---------- Document model ---------- */
+
+    // Visible lines: { text, hidden }, where hidden holds the lines folded under a heading (or null)
+    let lineStore = [];
+    let globalFolded = false;
+
+    const makeLine = text => ({ text, hidden: null });
+    const renderItem = item => item.hidden ? item.text + "..." : item.text;
+
+    // Number of stars of a heading, 0 for any other line
+    const getLevel = text => text.match(/^(\*+)(?=\s|$)/)?.[1].length ?? 0;
+    const getLineIndent = text => text.match(/^\s*/)[0].length;
+    const isListItem = text => /^\s*(-|\d+[.)])(\s|$)/.test(text);
+
+    // indent, bullet, space, checkbox, rest
+    const LIST_ITEM_RE = /^(\s*)(-|\d+[.)])(\s+)(\[[ xX]\]\s+)?(.*)$/;
+    // indent with bullet, checkbox state, rest
+    const CHECKBOX_RE = /^(\s*(?:-|\d+[.)])\s+)\[([ xX])\](.*)$/;
+
+    // Indentation for a new line under `text`: past the stars of a heading, else the same
+    function bodyIndent(text) {
+      const level = getLevel(text);
+      return level ? " ".repeat(level + 1) : text.match(/^\s*/)[0];
+    }
+
+    // All lines in document order, including those hidden inside folds
+    function expandRecursive(items) {
+      return items.flatMap(item => [makeLine(item.text), ...expandRecursive(item.hidden || [])]);
+    }
+
+    function allLines() {
+      return expandRecursive(lineStore).map(x => x.text);
+    }
+
+    function findHeadingAbove(line) {
+      while (line >= 0 && !getLevel(lineStore[line].text)) line--;
+      return line;
+    }
+
+    function getSubtreeEnd(start) {
+      const lvl = getLevel(lineStore[start].text);
+      const next = lineStore.findIndex((x, i) => i > start && getLevel(x.text) && getLevel(x.text) <= lvl);
+      return (next === -1 ? lineStore.length : next) - 1;
+    }
+
+    // Index of the first heading after `start` in an array of texts, or its length
+    function nextHeading(lines, start) {
+      const next = lines.findIndex((t, i) => i > start && getLevel(t));
+      return next === -1 ? lines.length : next;
+    }
+
+    // First line of the list item that `line` belongs to, or -1
+    function findListItemStart(line) {
+      const { text } = lineStore[line];
+      if (isListItem(text)) return line;
+      const indent = getLineIndent(text);
+      if (!text.trim() || indent === 0) return -1;
+      for (let i = line - 1; i >= 0; i--) {
+        const t = lineStore[i].text;
+        if (t.trim() && getLineIndent(t) < indent) return isListItem(t) ? i : -1;
+      }
+      return -1;
+    }
+
+    // Last non-blank line indented deeper than the list item at `start`
+    function getListItemEnd(start) {
+      const indent = getLineIndent(lineStore[start].text);
+      let end = start;
+      for (let i = start + 1; i < lineStore.length; i++) {
+        const t = lineStore[i].text;
+        if (!t.trim()) continue;
+        if (getLineIndent(t) <= indent) break;
+        end = i;
+      }
+      return end;
+    }
+
+    // Start lines of the items in the same list (and level) as the item at `start`
+    function listSiblings(start) {
+      const indent = getLineIndent(lineStore[start].text);
+      const found = [start];
+      for (const dir of [-1, 1]) {
+        for (let i = start + dir; lineStore[i]; i += dir) {
+          const t = lineStore[i].text;
+          if (!t.trim() || getLineIndent(t) > indent) continue;
+          if (getLineIndent(t) < indent || !isListItem(t)) break;
+          found.push(i);
+        }
+      }
+      return found.sort((a, b) => a - b);
+    }
+
+    // Closest heading of the same level and parent above (dir -1) or below (dir 1)
+    function headingSibling(start, dir) {
+      const lvl = getLevel(lineStore[start].text);
+      for (let i = start + dir; lineStore[i]; i += dir) {
+        const l = getLevel(lineStore[i].text);
+        if (l && l <= lvl) return l === lvl ? i : undefined;
+      }
+    }
+
+    /* ---------- Cursor, rendering, undo ---------- */
+
+    function getCursorLineCol() {
+      const before = editor.value.slice(0, editor.selectionStart).split("\n");
+      return { line: before.length - 1, col: before.at(-1).length };
+    }
+
+    // Show lineStore in the editor with the given selection
+    function render(selStart, selEnd = selStart) {
+      editor.value = lineStore.map(renderItem).join("\n");
+      editor.setSelectionRange(selStart, selEnd);
+      editor.focus();
+      updateStatus();
+    }
+
+    // End of every editing command: render, put the cursor at line/col and record an undo step
+    function finish(line, col) {
+      const lines = lineStore.map(renderItem);
+      const lineStart = lines.slice(0, line).reduce((sum, t) => sum + t.length + 1, 0);
+      render(lineStart + Math.max(0, Math.min(col, lines[line].length)));
+      pushSnapshot();
+    }
+
+    // History for Ctrl+Z / Ctrl+Y (includes moving and folding)
+    let history = [];
+    let historyIdx = -1;
+    let lastInputTime = 0;
+
+    // Typing without a pause is merged into one undo step
+    function pushSnapshot(typing = false) {
+      const now = Date.now();
+      const merge = typing && historyIdx >= 0 && now - lastInputTime < 450;
+      history.length = merge ? historyIdx : historyIdx + 1;
+      history.push({
+        store: structuredClone(lineStore),
+        globalFolded,
+        selection: [editor.selectionStart, editor.selectionEnd]
+      });
+      if (history.length > 200) history.shift();
+      historyIdx = history.length - 1;
+      lastInputTime = typing ? now : 0;
+    }
+
+    // Undo (delta -1) or redo (delta 1)
+    function travelHistory(delta) {
+      const snap = history[historyIdx + delta];
+      if (!snap) return;
+      historyIdx += delta;
+      lineStore = structuredClone(snap.store);
+      globalFolded = snap.globalFolded;
+      render(...snap.selection);
+    }
+
+    // Sync manual edits from the textarea into lineStore without losing folded blocks
+    function syncFromTextarea() {
+      const old = lineStore.map(renderItem);
+      const now = editor.value.split("\n");
+      const shorter = Math.min(old.length, now.length);
+      let top = 0;
+      while (top < shorter && old[top] === now[top]) top++;
+      let bottom = 0;
+      while (bottom < shorter - top && old.at(-1 - bottom) === now.at(-1 - bottom)) bottom++;
+
+      const oldCount = old.length - top - bottom;
+      const changed = now.slice(top, now.length - bottom).map(makeLine);
+      const hidden = oldCount === 1 && changed.length === 1 && lineStore[top].hidden;
+      const keepFold = hidden && changed[0].text.endsWith("...");
+      if (keepFold) changed[0] = { text: changed[0].text.slice(0, -3), hidden };
+      // The "..." marker was edited: unfold the section so nothing is lost
+      else if (hidden) changed.push(...hidden);
+      lineStore.splice(top, oldCount, ...changed);
+      if (hidden && !keepFold) render(editor.selectionStart, editor.selectionEnd);
+      else updateStatus();
+      pushSnapshot(true);
+    }
+
+    /* ---------- Editing commands ---------- */
+
+    // Put `text` into the blank line `at`, or insert it there as a new line; the cursor goes to its end
+    function addLine(at, text, fillBlank) {
+      if (fillBlank) lineStore[at].text = text;
+      else lineStore.splice(at, 0, makeLine(text));
+      finish(at, text.length);
+    }
+
+    // New heading after the subtree of the current one, at the same level
+    function newHeading() {
+      const { line } = getCursorLineCol();
+      const above = findHeadingAbove(line);
+      if (above !== -1) {
+        addLine(getSubtreeEnd(above) + 1, "*".repeat(getLevel(lineStore[above].text)) + " ");
+      } else {
+        const blank = !lineStore[line].text.trim();
+        addLine(blank ? line : line + 1, "* ", blank);
+      }
+    }
+
+    // New item after the current list item, or a new list below the current line
+    function newListItem() {
+      const { line } = getCursorLineCol();
+      const start = findListItemStart(line);
+      if (start !== -1) {
+        const m = lineStore[start].text.match(LIST_ITEM_RE);
+        if (!m) return;
+        const [, indent, bullet, , box] = m;
+        const nextBullet = bullet === "-" ? "-" : parseInt(bullet, 10) + 1 + bullet.slice(-1);
+        addLine(getListItemEnd(start) + 1, `${indent}${nextBullet} ${box ? "[ ] " : ""}`);
+        return;
+      }
+      const item = lineStore[line];
+      if (item.hidden) unfoldAt(line);
+      const blank = !item.text.trim();
+      addLine(blank ? line : line + 1, bodyIndent(item.text) + "- ", blank);
+    }
+
+    // Enter splits the line and keeps the Org indentation
+    function handleEnter() {
+      if (editor.selectionStart !== editor.selectionEnd) {
+        editor.setRangeText("");
+        syncFromTextarea();
+      }
+      const { line, col } = getCursorLineCol();
+      const item = lineStore[line];
+      if (item.hidden) unfoldAt(line);
+      const indent = bodyIndent(item.text);
+      lineStore.splice(line + 1, 0, makeLine(indent + item.text.slice(col)));
+      item.text = item.text.slice(0, col);
+      finish(line + 1, indent.length);
+    }
+
+    // Move the list item or heading subtree up / down, past its neighbour
+    function moveElement(dir) {
+      const { line, col } = getCursorLineCol();
+      let start = findListItemStart(line);
+      let blockEnd = getListItemEnd;
+      let other;
+      if (start !== -1) {
+        const siblings = listSiblings(start);
+        other = siblings[siblings.indexOf(start) + dir];
+      } else {
+        start = findHeadingAbove(line);
+        if (start === -1) return;
+        blockEnd = getSubtreeEnd;
+        other = headingSibling(start, dir);
+      }
+      if (other === undefined) return;
+
+      const [a, b] = dir < 0 ? [other, start] : [start, other];
+      const first = lineStore.slice(a, blockEnd(a) + 1);
+      const between = lineStore.slice(blockEnd(a) + 1, b);
+      const second = lineStore.slice(b, blockEnd(b) + 1);
+      lineStore.splice(a, first.length + between.length + second.length, ...second, ...between, ...first);
+      const newStart = dir < 0 ? a : a + second.length + between.length;
+      finish(newStart + line - start, col);
+    }
+
+    function shiftStarsRecursive(items, delta) {
+      for (const item of items) {
+        const lvl = getLevel(item.text);
+        if (lvl) item.text = "*".repeat(Math.max(1, lvl + delta)) + item.text.slice(lvl);
+        shiftStarsRecursive(item.hidden || [], delta);
+      }
+    }
+
+    // Move the list item or heading subtree left / right (promote / demote)
+    function shiftElement(delta) {
+      const { line, col } = getCursorLineCol();
+      const listStart = findListItemStart(line);
+      if (listStart !== -1) {
+        if (delta < 0 && getLineIndent(lineStore[listStart].text) < 2) return;
+        for (const item of lineStore.slice(listStart, getListItemEnd(listStart) + 1)) {
+          if (item.text.trim()) item.text = delta > 0 ? "  " + item.text : item.text.replace(/^ {0,2}/, "");
+        }
+        finish(line, col + 2 * delta);
+        return;
+      }
+      const start = findHeadingAbove(line);
+      if (start === -1 || getLevel(lineStore[start].text) + delta < 1) return;
+      shiftStarsRecursive(lineStore.slice(start, getSubtreeEnd(start) + 1), delta);
+      finish(line, getLevel(lineStore[line].text) ? col + delta : col);
+    }
+
+    // Hide the subtree of a heading; false when there is nothing to hide
+    function foldAt(idx) {
+      const count = getSubtreeEnd(idx) - idx;
+      if (count) lineStore[idx].hidden = lineStore.splice(idx + 1, count);
+      return count > 0;
+    }
+
+    // Put the lines hidden under a folded heading back into the document
+    function unfoldAt(idx) {
+      lineStore.splice(idx + 1, 0, ...lineStore[idx].hidden);
+      lineStore[idx].hidden = null;
+    }
+
+    function toggleFold() {
+      const { line, col } = getCursorLineCol();
+      const idx = findHeadingAbove(line);
+      if (idx === -1) return;
+      if (lineStore[idx].hidden) unfoldAt(idx);
+      else if (!foldAt(idx)) return;
+      finish(idx, col);
+    }
+
+    function toggleFoldAll() {
+      globalFolded = !globalFolded;
+      lineStore = expandRecursive(lineStore);
+      if (globalFolded) {
+        for (let i = 0; i < lineStore.length; i++) {
+          if (getLevel(lineStore[i].text) === 1) foldAt(i);
+        }
+      }
+      finish(0, 0);
+    }
+
+    // Next (dir 1) or previous (dir -1) element, wrapping around
+    const cycle = (list, value, dir) => list[(list.indexOf(value) + dir + list.length) % list.length];
+
+    // Replace the part of the heading above the cursor matched by `re` group 2
+    // (TODO keyword or priority cookie) with next(old)
+    function updateHeading(re, next) {
+      const { line, col } = getCursorLineCol();
+      const idx = findHeadingAbove(line);
+      const m = lineStore[idx]?.text.match(re);
+      if (!m) return;
+      const [, head, old = "", rest] = m;
+      const value = next(old.trim());
+      lineStore[idx].text = head + value + rest;
+      finish(line, line === idx ? Math.max(head.length, col + value.length - old.length) : col);
+    }
+
+    function cycleTodo(dir) {
+      updateHeading(/^(\*+\s+)(TODO\s+|DONE\s+)?(.*)$/, kw => cycle(["", "TODO ", "DONE "], kw && kw + " ", dir));
+    }
+
+    // Raise (dir 1) or lower (dir -1) the priority; starts at [#B] like Org
+    function cyclePriority(dir) {
+      const priorities = ["[#A]", "[#B]", "[#C]"];
+      updateHeading(/^(\*+\s+(?:(?:TODO|DONE)\s+)?)(\[#[ABC]\]\s+)?(.*)$/, old => {
+        const next = old ? priorities[priorities.indexOf(old) - dir] : "[#B]";
+        return next ? next + " " : "";
+      });
+    }
+
+    // Change the type of the whole list
+    function cycleListType(dir) {
+      const { line, col } = getCursorLineCol();
+      const start = findListItemStart(line);
+      const m = lineStore[start]?.text.match(LIST_ITEM_RE);
+      if (!m) return;
+      const type = m[2] === "-" ? (m[4] ? "- [ ]" : "-") : "1" + m[2].slice(-1);
+      const next = cycle(["-", "1.", "1)", "- [ ]"], type, dir);
+
+      let newCol = col;
+      listSiblings(start).forEach((idx, pos) => {
+        const m = lineStore[idx].text.match(LIST_ITEM_RE);
+        if (!m) return;
+        const [, indent, bullet, space, box = "", rest] = m;
+        const newBullet = next[0] === "1" ? pos + 1 + next[1] : "-";
+        const newBox = next === "- [ ]" ? box || "[ ] " : "";
+        if (idx === line && col > indent.length + bullet.length) {
+          newCol = Math.max(indent.length, col + (newBullet + newBox).length - (bullet + box).length);
+        }
+        lineStore[idx].text = indent + newBullet + space + newBox + rest;
+      });
+      finish(line, newCol);
+    }
+
+    // Shift+←/→: type of a list, otherwise TODO state of the heading
+    function cycleState(dir) {
+      const inList = findListItemStart(getCursorLineCol().line) !== -1;
+      (inList ? cycleListType : cycleTodo)(dir);
+    }
+
+    // Tick / untick a checkbox, or add one to the line
+    function toggleCheckbox() {
+      const { line, col } = getCursorLineCol();
+      const item = lineStore[line];
+      if (getLevel(item.text)) return;
+      const m = item.text.match(CHECKBOX_RE);
+      if (m) {
+        item.text = `${m[1]}[${m[2] === " " ? "X" : " "}]${m[3]}`;
+        markDoneWhenAllTicked(line);
+        finish(line, col);
+      } else {
+        const [, indent, bullet = "", rest] = item.text.match(/^(\s*)((?:-|\d+[.)])\s+)?(.*)$/);
+        const added = bullet ? "[ ] " : "- [ ] ";
+        item.text = indent + bullet + added + rest;
+        finish(line, col + added.length);
+      }
+    }
+
+    // Ticking the last checkbox under a TODO heading turns the heading DONE
+    function markDoneWhenAllTicked(line) {
+      const heading = lineStore[findHeadingAbove(line)];
+      if (!heading) return;
+      const lines = lineStore.map(x => x.text);
+      const start = lineStore.indexOf(heading);
+      const open = lines.slice(start, nextHeading(lines, start)).some(t => t.match(CHECKBOX_RE)?.[2] === " ");
+      if (!open) heading.text = heading.text.replace(/^(\*+\s+)TODO(?=\s)/, "$1DONE");
+    }
+
+    /* ---------- Syntax highlighting and block cursor ---------- */
+
+    function escHtml(s) {
+      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    const span = (cls, text) => text ? `<span class="${cls}">${escHtml(text)}</span>` : "";
+
+    function highlightLine({ text, hidden }) {
+      const ellipsis = hidden ? span("org-ellipsis", "...") : "";
+      const heading = text.match(/^(\*+)(\s+)(TODO\s+|DONE\s+)?(\[#[ABC]\])?(.*)$/);
+      if (heading) {
+        const [, stars, space, kw = "", pri = "", title] = heading;
+        const level = `org-l${Math.min(stars.length, 4)}`;
+        const state = kw.trim().toLowerCase();
+        return span(level, stars + space) + span(`org-${state}`, kw) + span(`org-pri-${pri.charAt(2).toLowerCase()}`, pri) +
+          span(state === "done" ? "org-headline-done" : level, title) + ellipsis;
+      }
+      const item = text.match(/^(\s*(?:-|\d+[.)])\s+)(\[[ xX]\])?(.*)$/);
+      if (item) {
+        const [, bullet, box, rest] = item;
+        return span("org-bullet", bullet) + span(box === "[ ]" ? "org-cb-open" : "org-cb-done", box) + escHtml(rest) + ellipsis;
+      }
+      return escHtml(text) + ellipsis;
+    }
+
+    function renderBackdrop() {
+      const { line: activeLine } = getCursorLineCol();
+      const target = steps[currentStep]?.target;
+      const targetLine = target ? lineStore.findIndex(x => x.text.includes(target)) : -1;
+      backdrop.innerHTML = lineStore.map((item, idx) => {
+        const active = idx === activeLine, isTarget = idx === targetLine;
+        const marker = isTarget && !active ? '<span class="cursor-here">◀ cursor here</span>' : "";
+        return `<div class="line${active ? " active" : ""}${isTarget ? " target" : ""}">${highlightLine(item) || "<br>"}${marker}</div>`;
+      }).join("");
+      drawBlockCursor(activeLine);
+      syncScroll();
+    }
+
+    function syncScroll() {
+      backdrop.scrollTop = editor.scrollTop;
+      backdrop.scrollLeft = editor.scrollLeft;
+    }
+
+    // Emacs-style block cursor: paint the character under the caret
+    function drawBlockCursor(lineIdx) {
+      if (editor.selectionStart !== editor.selectionEnd) return;
+      const lineEl = backdrop.children[lineIdx];
+      if (!lineEl) return;
+      const cursor = document.createElement("span");
+      cursor.className = "cursor" + (document.activeElement === editor ? "" : " blurred");
+      let { col } = getCursorLineCol();
+      const marker = lineEl.querySelector(".cursor-here");
+      const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode()) && !marker?.contains(node)) {
+        if (col < node.length) {
+          const ch = node.splitText(col);
+          ch.splitText(1);
+          cursor.textContent = ch.textContent;
+          ch.replaceWith(cursor);
+          return;
+        }
+        col -= node.length;
+      }
+      // End of line (or empty line): draw on a blank cell
+      cursor.textContent = " ";
+      lineEl.querySelector(":scope > br")?.remove();
+      lineEl.insertBefore(cursor, marker);
+    }
+
+    /* ---------- Lessons ---------- */
+
+    const HEADINGS_DOC = `* Work
+  Finish the report by Friday.
+  Send it to Anna.
+* Home
+  Fix the shelf.
+  Water the plants.
+* Weekend
+  Go hiking on Saturday.`;
+    // The Home task added in Subheadings and reused in TODO / DONE
+    const TAP = "* Fix the tap";
+    const SUB_TAP = "** Fix the tap";
+    const TAP_NOTE = "  Call a plumber if it still drips.";
+    // Work after Priority, reused in Lists and Checklist
+    const WORK_A = "* TODO [#A] Work";
+
+    // Final lines of solved lessons by tab name, so the next lesson can continue with them
+    const finalDocs = {};
+
+    // Lines left by a lesson when they are only headings matching `headingRe`, indented notes
+    // and include every `needed` line; else null
+    function carriedLines(tab, headingRe, needed = []) {
+      const lines = finalDocs[tab] || [];
+      const clean = lines.every(t => getLevel(t) ? headingRe.test(t) : /^(\s|$)/.test(t) && !isListItem(t));
+      return lines.length && clean && needed.every(t => lines.includes(t)) ? lines : null;
+    }
+
+    // Lines left by a lesson when they are at least two top-level headings, each with a note; else null
+    function carriedHeadings(tab) {
+      const lines = carriedLines(tab, /^\* (?!TODO |DONE |\[#)\S.{0,40}$/);
+      const withNotes = lines?.every((t, i) => !getLevel(t) || /^\s+\S/.test(lines[i + 1] || ""));
+      return withNotes && lines.filter(getLevel).length >= 2 ? lines : null;
+    }
+
+    function foldingDoc() {
+      const lines = carriedHeadings("Headings");
+      if (lines?.[0] !== "* Work") return HEADINGS_DOC;
+      const home = lines.includes("* Home") ? [] : ["* Home", "  Fix the shelf.", "  Water the plants."];
+      return [...lines, ...home].join("\n");
+    }
+
+    function reorderDoc() {
+      return carriedHeadings("Folding")?.join("\n") || foldingDoc();
+    }
+
+    // The Reorder headings (or a fallback with Home) plus a Home task at the end
+    function subheadingsDoc() {
+      const base = [carriedHeadings("Reorder")?.join("\n"), reorderDoc(), HEADINGS_DOC]
+        .find(doc => doc?.split("\n").includes("* Home"));
+      return [base, TAP, TAP_NOTE].join("\n");
+    }
+
+    function todoDoc() {
+      const lines = carriedLines("Subheadings", /^\*{1,2} (?!TODO |DONE |\[#)\S/, ["* Work", "* Home", SUB_TAP]);
+      const home = lines?.indexOf("* Home"), tap = lines?.indexOf(SUB_TAP);
+      const tapUnderHome = lines && tap > home && !lines.slice(home + 1, tap).some(t => getLevel(t) === 1);
+      return tapUnderHome ? lines.join("\n")
+        : HEADINGS_DOC.replace("* Weekend", [SUB_TAP, TAP_NOTE, "* Weekend"].join("\n"));
+    }
+
+    function priorityDoc() {
+      return carriedLines("TODO / DONE", /^\*{1,2} \S/, ["* TODO Work"])?.join("\n") ||
+        todoDoc().replace("* Work\n", "* TODO Work\n").replace(`${SUB_TAP}\n`, "** DONE Fix the tap\n");
+    }
+
+    // The Priority text with `items` added at the end of Work's notes
+    function withWorkList(...items) {
+      const lines = carriedLines("Priority", /^\*{1,2} \S/, [WORK_A]) ||
+        priorityDoc().replace("* TODO Work", WORK_A).split("\n");
+      const end = nextHeading(lines, lines.indexOf(WORK_A));
+      return [...lines.slice(0, end), ...items.map(t => "  " + t), ...lines.slice(end)].join("\n");
+    }
+
+    function checklistDoc() {
+      const lines = finalDocs.Lists || [];
+      const ok = lines.includes(WORK_A) && lines.some(t => /^\s+- \[ \] Collect the numbers$/.test(t)) &&
+        !lines.some(t => t.includes("[X]"));
+      return ok ? lines.join("\n")
+        : withWorkList("- [ ] Write the summary", "- [ ] Collect the numbers", "- [ ] Email the report");
+    }
+
+    // Conditions used by the steps
+    const headingsOf = doc => doc.split("\n").filter(t => getLevel(t) === 1);
+    const topHeadings = () => lineStore.map(x => x.text).filter(t => getLevel(t) === 1);
+    const findLineIdx = text => lineStore.findIndex(x => x.text === text);
+    const isFolded = text => !!lineStore[findLineIdx(text)]?.hidden;
+    const nothingFolded = () => !lineStore.some(x => x.hidden);
+
+    // The heading the learner adds next to "* Work", and the lines under it
+    const newHeadingIdx = () => lineStore.findIndex(x => getLevel(x.text) === 1 && x.text.trim() !== "* Work");
+    function newHeadingBody() {
+      const idx = newHeadingIdx();
+      return idx === -1 ? [] : lineStore.slice(idx + 1, getSubtreeEnd(idx) + 1).map(x => x.text);
+    }
+
+    function tapUnderHome() {
+      const home = findLineIdx("* Home"), tap = findLineIdx(SUB_TAP);
+      return home !== -1 && tap > home && tap <= getSubtreeEnd(home);
+    }
+
+    function tapFolded(items = lineStore) {
+      return items.some(x => x.hidden && (x.text === SUB_TAP || tapFolded(x.hidden)));
+    }
+
+    // At least three list items under Work (also when folded), all matching `re`
+    function workListIs(re) {
+      const lines = allLines();
+      const start = lines.indexOf(WORK_A);
+      const items = lines.slice(start + 1, nextHeading(lines, start)).filter(isListItem);
+      return items.length >= 3 && items.every(t => re.test(t));
+    }
+
+    const timesText = n => n === 1 ? "once" : n === 2 ? "twice" : `${n} times`;
+
+    // Done while the cursor sits on its target line, or once the step right after it is done
+    function cursorStep(target, label = target) {
+      return { target, text: `Put the cursor on <code>${escHtml(label)}</code>` };
+    }
+
+    // Fold every heading one by one, unfold them one by one, then all at once
+    function foldingSteps(doc) {
+      const each = (text, test) => headingsOf(doc).flatMap(h => [
+        cursorStep(h),
+        { text, button: "btn-fold", target: h, sticky: true, test: () => test(h) }
+      ]);
+      return [
+        ...each("Fold it: the text under it is hidden.", isFolded),
+        ...each("Unfold it: the text is back.", h => !isFolded(h)),
+        { text: "Fold all headings at once.", button: "btn-fold-all", sticky: true,
+          test: () => !nothingFolded() && lineStore.every(x => getLevel(x.text)) },
+        { text: "Unfold everything.", button: "btn-fold-all", test: nothingFolded }
+      ];
+    }
+
+    // Each lesson has a tab name, a mission, a document and steps; all but the name may be
+    // functions (mission and steps get the document).
+    // A step with a `test` is an action: press the keys of its toolbar `button` (or `keys`) with the
+    // cursor on `target`. Sticky steps stay done once reached (e.g. "fold it" before "unfold it").
+    // A lesson is solved when all its actions are done, unless it defines `solved`.
+    const LESSONS = [
+      {
+        tab: "Headings",
+        mission: "A line starting with <code>*</code> is a heading. Text under it belongs to it.<br>Add your own heading with a text.",
+        doc: "* Work\n  Finish the report by Friday.",
+        steps: [
+          { text: "Add a new heading.", button: "btn-new", test: () => newHeadingIdx() !== -1 },
+          { text: "Give it a name, e.g. <code>Weekend</code>.", note: "just type",
+            test: () => /^\*\s+\S/.test(lineStore[newHeadingIdx()]?.text) },
+          { text: "Start a new line under it.", keys: ["Enter"], test: () => newHeadingBody().length > 0 },
+          { text: "Write a note, e.g. <code>Go hiking on Saturday</code>.", note: "just type",
+            test: () => newHeadingBody().some(t => t.trim() && !isListItem(t)) }
+        ]
+      },
+      {
+        tab: "Folding",
+        mission: "Fold a heading to hide what is under it, and unfold it to see it again.",
+        doc: foldingDoc,
+        steps: foldingSteps
+      },
+      {
+        // The last heading goes to the top, then the one that is last after that goes up once
+        tab: "Reorder",
+        mission: doc => {
+          const [second, first] = headingsOf(doc).slice(-2).map(escHtml);
+          return `Move <code>${first}</code> to the top, then move <code>${second}</code> up once.`;
+        },
+        doc: reorderDoc,
+        steps: doc => {
+          const headings = headingsOf(doc);
+          const [second, first] = headings.slice(-2);
+          const expected = [first, ...headings.slice(0, -2)];
+          expected.splice(Math.max(1, expected.length - 1), 0, second);
+          const n = headings.length - 1;
+          return [
+            cursorStep(first),
+            { text: `Move it up ${timesText(n)}, to the top. Its text moves with it.`, button: "btn-up", target: first,
+              times: n, sticky: true, test: () => topHeadings()[0] === first },
+            cursorStep(second),
+            { text: "Move it up once.", button: "btn-up", target: second,
+              test: () => topHeadings().join("\n") === expected.join("\n") }
+          ];
+        }
+      },
+      {
+        tab: "Subheadings",
+        mission: "A heading with more stars (<code>**</code>) is a subheading: it belongs to the heading above it.<br>" +
+          "<code>Fix the tap</code> is a Home task: make it a subheading of <code>Home</code>.",
+        doc: subheadingsDoc,
+        steps: doc => {
+          const headings = headingsOf(doc).filter(t => t !== TAP);
+          const n = headings.length - 1 - headings.indexOf("* Home");
+          const moveUp = {
+            text: "Move it up, right below <code>Home</code>.", button: "btn-up", target: "Fix the tap", times: n, sticky: true,
+            test: () => topHeadings().indexOf(TAP) === topHeadings().indexOf("* Home") + 1 || tapUnderHome()
+          };
+          return [
+            cursorStep("Fix the tap", TAP),
+            ...(n ? [moveUp] : []),
+            { text: "Move it right: it becomes a subheading of <code>Home</code>.", button: "btn-right", target: "Fix the tap",
+              note: "use the left Alt", sticky: true, test: tapUnderHome },
+            { text: "Fold it.", button: "btn-fold", target: SUB_TAP, sticky: true, test: () => tapFolded() },
+            cursorStep("Home", "* Home"),
+            { text: "Fold <code>Home</code> too: its subheading is hidden inside.", button: "btn-fold", target: "* Home",
+              test: () => isFolded("* Home") }
+          ];
+        },
+        solved: () => !!lineStore[findLineIdx("* Home")]?.hidden?.find(x => x.text === SUB_TAP)?.hidden
+      },
+      {
+        tab: "TODO / DONE",
+        mission: "Every heading and subheading can have a state. The two simplest are <code>TODO</code> and <code>DONE</code>.<br>" +
+          "The tap is fixed: mark <code>Fix the tap</code> as <code>DONE</code>. <code>Work</code> still needs doing: mark it <code>TODO</code>.",
+        doc: todoDoc,
+        steps: [
+          cursorStep("Fix the tap", SUB_TAP),
+          { text: "Change its state twice: <code>TODO</code>, then <code>DONE</code>.", button: "btn-state-next", target: "Fix the tap",
+            times: 2, test: () => findLineIdx("** DONE Fix the tap") !== -1 },
+          cursorStep("Work", "* Work"),
+          { text: "Change its state once: <code>TODO</code>.", button: "btn-state-next", target: "Work",
+            test: () => findLineIdx("* TODO Work") !== -1 }
+        ]
+      },
+      {
+        tab: "Priority",
+        mission: "A heading can also have a priority: <code>[#A]</code> is the most important, then <code>[#B]</code> and <code>[#C]</code>.<br>" +
+          "<code>Work</code> matters most: give it priority <code>[#A]</code> and move it to the top.",
+        doc: priorityDoc,
+        steps: doc => {
+          const n = headingsOf(doc).indexOf("* TODO Work");
+          const moveUp = { text: `Move it up ${timesText(n)}, to the top.`, button: "btn-up", target: "Work", times: n,
+            test: () => topHeadings()[0] === WORK_A };
+          return [
+            cursorStep("Work", "* TODO Work"),
+            { text: "Raise its priority twice: <code>[#B]</code>, then <code>[#A]</code>.", button: "btn-pri-up", target: "Work",
+              times: 2, sticky: true, test: () => allLines().includes(WORK_A) },
+            ...(n ? [moveUp] : [])
+          ];
+        }
+      },
+      {
+        tab: "Lists",
+        mission: "A line starting with <code>-</code> is a list item. A list belongs to the heading above it, like text.<br>" +
+          "Lists come in types: plain <code>-</code>, numbered <code>1.</code> or <code>1)</code>, and checklist <code>- [ ]</code>.<br>" +
+          "Add a third item to the list under <code>Work</code>, try the numbered types, then make it a checklist.",
+        doc: () => withWorkList("- Write the summary", "- Collect the numbers"),
+        steps: [
+          cursorStep("Collect the numbers", "- Collect the numbers"),
+          { text: "Add a new list item below it.", button: "btn-list", sticky: true, test: () => workListIs(/^/) },
+          { text: "Write it, e.g. <code>Email the report</code>.", note: "just type", sticky: true,
+            test: () => workListIs(/^\s*-\s+(\[[ X]\]\s+)?\S/) },
+          { text: "Change the list type: numbered <code>1.</code>.", button: "btn-state-next", sticky: true,
+            test: () => workListIs(/^\s*\d+\. \S/) },
+          { text: "Change the list type: numbered <code>1)</code>.", button: "btn-state-next", sticky: true,
+            test: () => workListIs(/^\s*\d+\) \S/) },
+          { text: "Once more: now it is a checklist <code>- [ ]</code>.", button: "btn-state-next",
+            test: () => workListIs(/^\s*- \[[ X]\] \S/) }
+        ]
+      },
+      {
+        tab: "Checklist",
+        mission: "A list item can have a checkbox: <code>[ ]</code> is to do, <code>[X]</code> is done.<br>" +
+          "Tick off every item under <code>Work</code>. When the last one is ticked, <code>Work</code> becomes <code>DONE</code> by itself.",
+        doc: checklistDoc,
+        steps: doc => {
+          const items = doc.split("\n").map(t => t.match(/^\s+- \[ \] (.+)$/)?.[1]).filter(Boolean);
+          return items.flatMap((item, i) => [
+            cursorStep(item, `- [ ] ${item}`),
+            { text: i === items.length - 1 ? "Tick it off: <code>Work</code> turns <code>DONE</code>." : "Tick it off.",
+              button: "btn-check", keys: ["Ctrl", "c"], times: 2, note: "hold Ctrl, press c twice", target: item,
+              test: () => allLines().some(t => t.trimStart() === `- [X] ${item}`) }
+          ]);
+        },
+        solved: () => allLines().includes("* DONE [#A] Work") && !allLines().some(t => /^\s*- \[ \]/.test(t))
+      }
+    ];
+
+    // Toolbar elements introduced by each lesson (cumulative)
+    const REVEALS = [
+      ["btn-new"],
+      ["btn-fold", "btn-fold-all"],
+      ["btn-up", "btn-down"],
+      ["btn-left", "btn-right"],
+      ["btn-state-prev", "btn-state-next", "hint-state"],
+      ["btn-pri-up", "btn-pri-down", "hint-pri"],
+      ["btn-list", "hint-list"],
+      ["btn-check"]
+    ];
+
+    /* ---------- Lesson progress ---------- */
+
+    let currentIdx = 0;
+    let steps = [];
+    // Index of the first step still to do, -1 when all are done
+    let currentStep = -1;
+    let stickyDone = new Set();
+    // Once solved, the lesson stays solved and the text is free to play with
+    let solvedOnce = false;
+    // Lessons solved since the page was opened
+    const solved = new Set();
+
+    const stepListEl = $("step-list");
+    const resultEl = $("steps-solved");
+
+    function updateStatus() {
+      evaluateLesson();
+      renderBackdrop();
+    }
+
+    function evaluateLesson() {
+      const lesson = LESSONS[currentIdx];
+      const passed = steps.map((st, i) => !!st.test && (st.test() || stickyDone.has(i)));
+      solvedOnce ||= lesson.solved ? lesson.solved() : steps.every((st, i) => !st.test || passed[i]);
+
+      const cursorText = lineStore[getCursorLineCol().line]?.text || "";
+      currentStep = solvedOnce ? -1 : steps.findIndex((st, i) =>
+        !(st.test ? passed[i] : passed[i + 1] || cursorText.includes(st.target)));
+      const doneCount = currentStep === -1 ? steps.length : currentStep;
+      steps.slice(0, doneCount).forEach((st, i) => { if (st.sticky) stickyDone.add(i); });
+
+      stepListEl.innerHTML = steps.map((st, i) => stepHtml(st, i, doneCount)).join("");
+      stepListEl.querySelector(".current")?.scrollIntoView({ block: "nearest" });
+      $("steps-count").textContent = `${doneCount} / ${steps.length}`;
+      $("mission-bar").classList.toggle("solved", solvedOnce);
+
+      // Pulse the toolbar button for the current step
+      document.querySelectorAll(".toolbar .pulse").forEach(b => b.classList.remove("pulse"));
+      const button = $(steps[currentStep]?.button);
+      button?.classList.add("pulse");
+      button?.closest(".combo")?.querySelector(".mod").classList.add("pulse");
+
+      if (solvedOnce && !solved.has(currentIdx)) {
+        solved.add(currentIdx);
+        renderTabs();
+        if (solved.size === LESSONS.length) celebrate();
+      }
+      showResult(currentStep !== -1 ? "" : solvedOnce ? "solved" : "stuck");
+    }
+
+    function stepHtml(st, i, doneCount) {
+      const isDone = i < doneCount;
+      const cls = isDone ? "step done" : i === doneCount ? "step current" : "step";
+      const keys = st.keys || BUTTONS[st.button]?.[1];
+      const caps = !st.test ? capsHtml(["↑"]) + "<span>/</span>" + capsHtml(["↓"]) : keys ? capsHtml(keys) : "";
+      const times = st.times > 1 ? `<span class="times">× ${st.times}</span>` : "";
+      const note = st.note ? `<span>${st.note}</span>` : "";
+      return `<li class="${cls}">
+          <span class="step-num">${isDone ? "✓" : i + 1}</span>
+          <div class="step-body">
+            <div class="step-text">${st.text}</div>
+            <div class="step-keys">${caps}${times}${note}</div>
+          </div>
+        </li>`;
+    }
+
+    // Box under the steps: "solved", "stuck" or "" (hidden)
+    function showResult(result) {
+      if (result === resultEl.dataset.shown) return;
+      resultEl.dataset.shown = result;
+      resultEl.classList.toggle("visible", !!result);
+      if (!result) return;
+      if (result === "stuck") {
+        resultEl.innerHTML = `<span class="steps-note">Something else changed along the way. Press Reset to try again.</span>`;
+      } else {
+        const isLast = currentIdx === LESSONS.length - 1;
+        resultEl.innerHTML = `<span>✓ ${isLast && solved.size === LESSONS.length ? "All puzzles solved" : "Solved"} · free play</span>
+          <span class="solved-note">Try any shortcut on this text. Reset brings the puzzle back.</span>
+          ${isLast ? "" : `<button id="btn-next" type="button">Next puzzle →</button>`}`;
+        if (!isLast) $("btn-next").onclick = () => loadLesson(currentIdx + 1);
+      }
+      // Long step lists: bring the box into view when it appears
+      resultEl.scrollIntoView({ block: "nearest" });
+    }
+
+    function renderTabs() {
+      $("tabs").replaceChildren(...LESSONS.map(({ tab }, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tab" + (idx === currentIdx ? " active" : "") + (solved.has(idx) ? " done" : "");
+        btn.innerHTML = `<span class="tab-num">${solved.has(idx) ? "✓" : idx + 1}</span> ${tab}`;
+        btn.onclick = () => loadLesson(idx);
+        return btn;
+      }));
+    }
+
+    // Show what the lessons so far introduced; only what was concealed until now is animated
+    function revealToolbar() {
+      REVEALS.forEach((ids, lesson) => ids.forEach(id => {
+        const { classList } = $(id);
+        const show = lesson <= currentIdx;
+        classList.toggle("fresh", show && classList.contains("concealed"));
+        classList.toggle("concealed", !show);
+      }));
+    }
+
+    function loadLesson(idx) {
+      if (solvedOnce) {
+        const lines = allLines();
+        finalDocs[LESSONS[currentIdx].tab] = lines.slice(0, lines.findLastIndex(t => t.trim()) + 1);
+      }
+      currentIdx = idx;
+      const get = (value, doc) => typeof value === "function" ? value(doc) : value;
+      const lesson = LESSONS[idx];
+      const doc = get(lesson.doc);
+      steps = get(lesson.steps, doc);
+      $("mission").innerHTML = get(lesson.mission, doc);
+      stickyDone = new Set();
+      solvedOnce = false;
+      delete resultEl.dataset.shown;
+      renderTabs();
+      revealToolbar();
+
+      historyIdx = -1;
+      globalFolded = false;
+      lineStore = doc.split("\n").map(makeLine);
+      finish(0, 0);
+    }
+
+    /* ---------- Congratulations card and confetti ---------- */
+
+    const celebrateEl = $("celebrate");
+    const CONFETTI_COLORS = ["#59c2ff", "#e6b450", "#7fd962", "#ff8f40", "#d2a6ff", "#f07178"];
+
+    function celebrate() {
+      celebrateEl.hidden = false;
+      $("btn-celebrate-close").focus();
+      for (let i = 0; i < 160; i++) {
+        const piece = document.createElement("span");
+        piece.className = "confetti";
+        piece.style.cssText = `
+          left: ${Math.random() * 100}vw;
+          background: ${CONFETTI_COLORS[i % CONFETTI_COLORS.length]};
+          --drift: ${(Math.random() - 0.5) * 200}px;
+          --spin: ${Math.random() * 1080}deg;
+          animation-duration: ${2.5 + Math.random() * 2.5}s;
+          animation-delay: ${Math.random() * 0.8}s`;
+        piece.onanimationend = () => piece.remove();
+        document.body.append(piece);
+      }
+    }
+
+    function closeCelebrate() {
+      celebrateEl.hidden = true;
+      editor.focus();
+    }
+
+    /* ---------- Keyboard, toolbar and keystroke display ---------- */
+
+    // Toolbar buttons: command + its shortcut
+    const BUTTONS = {
+      "btn-new": [newHeading, ["Ctrl", "Enter"]],
+      "btn-list": [newListItem, ["Alt", "Enter"]],
+      "btn-up": [() => moveElement(-1), ["Alt", "↑"]],
+      "btn-down": [() => moveElement(1), ["Alt", "↓"]],
+      "btn-left": [() => shiftElement(-1), ["Alt", "←"]],
+      "btn-right": [() => shiftElement(1), ["Alt", "→"]],
+      "btn-fold": [toggleFold, ["Tab"]],
+      "btn-fold-all": [toggleFoldAll, ["Shift", "Tab"]],
+      "btn-state-prev": [() => cycleState(-1), ["Shift", "←"]],
+      "btn-state-next": [() => cycleState(1), ["Shift", "→"]],
+      "btn-pri-up": [() => cyclePriority(1), ["Shift", "↑"]],
+      "btn-pri-down": [() => cyclePriority(-1), ["Shift", "↓"]],
+      "btn-check": [toggleCheckbox, ["Ctrl", "c", "c"]]
+    };
+
+    const ARROWS = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1 };
+    const KEY_NAMES = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Tab: "Tab", Enter: "Enter" };
+
+    // Ctrl+c Ctrl+c (Org's C-c C-c): the first Ctrl+c only arms it and still copies
+    let ctrlCArmed = false;
+
+    // The command for a key press, if any
+    function commandFor({ key, code, ctrlKey: ctrl, altKey: alt, shiftKey: shift }) {
+      const armed = ctrlCArmed;
+      // By physical key, so any keyboard layout works
+      const isCtrlC = ctrl && !alt && !shift && code === "KeyC";
+      ctrlCArmed = isCtrlC && !armed;
+      if (isCtrlC) return armed ? toggleCheckbox : null;
+
+      if (ctrl && !alt && key.toLowerCase() === "z") return () => travelHistory(-1);
+      if (ctrl && !alt && key.toLowerCase() === "y") return () => travelHistory(1);
+      if (key === "Enter") return ctrl ? newHeading : alt ? newListItem : shift ? null : handleEnter;
+
+      const dir = ARROWS[key];
+      const vertical = key === "ArrowUp" || key === "ArrowDown";
+      if (dir && alt) return () => (vertical ? moveElement : shiftElement)(dir);
+      if (dir && shift && !ctrl) {
+        // Shift+arrows only act on headings (TODO, priority) and list items (list type)
+        const { line } = getCursorLineCol();
+        const onHeading = getLevel(lineStore[line].text) > 0;
+        if (vertical) return onHeading ? () => cyclePriority(-dir) : null;
+        return onHeading || findListItemStart(line) !== -1 ? () => cycleState(dir) : null;
+      }
+      if (key === "Tab") return shift ? toggleFoldAll : toggleFold;
+    }
+
+    function capsHtml(keys) {
+      return keys.map(k => `<kbd class="cap">${k}</kbd>`).join("<span>+</span>");
+    }
+
+    // Show the shortcut that was just used
+    let keyvizTimer = null;
+    function showKeys(keys) {
+      const el = $("keyviz-keys");
+      el.innerHTML = capsHtml(keys);
+      el.classList.add("show");
+      clearTimeout(keyvizTimer);
+      keyvizTimer = setTimeout(() => el.classList.remove("show"), 1500);
+    }
+
+    function showKeyEvent(e) {
+      const key = KEY_NAMES[e.key] || (e.ctrlKey && e.code === "KeyC" && "c");
+      if (key) showKeys([e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", key].filter(Boolean));
+    }
+
+    editor.addEventListener("keydown", e => {
+      showKeyEvent(e);
+      if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
+      const command = commandFor(e);
+      if (!command) return;
+      e.preventDefault();
+      command();
+    });
+    editor.addEventListener("mousedown", () => { ctrlCArmed = false; });
+    editor.addEventListener("input", syncFromTextarea);
+    editor.addEventListener("click", updateStatus);
+    editor.addEventListener("keyup", updateStatus);
+    editor.addEventListener("scroll", syncScroll);
+    editor.addEventListener("focus", renderBackdrop);
+    editor.addEventListener("blur", renderBackdrop);
+    document.addEventListener("selectionchange", () => {
+      if (document.activeElement === editor) renderBackdrop();
+    });
+
+    Object.entries(BUTTONS).forEach(([id, [run, keys]]) => {
+      $(id).onclick = () => {
+        run();
+        showKeys(keys);
+      };
+    });
+    $("btn-reset").onclick = () => loadLesson(currentIdx);
+    $("btn-celebrate-close").onclick = closeCelebrate;
+    celebrateEl.onclick = e => { if (e.target === celebrateEl) closeCelebrate(); };
+    celebrateEl.onkeydown = e => { if (e.key === "Escape") closeCelebrate(); };
+
+    loadLesson(0);
+  </script>
+</body>
+</html>
