@@ -27,9 +27,9 @@ lessons to `track.php`, with a random id kept in the browser. Nothing is sent
 when you open the file locally.
 
 To collect the stats, put `track.php` and `stats.php` next to the page on a
-server with PHP 8 and make `data/` writable. `stats.php` shows the summary.
-It has no login, so restrict access to it and to `data/` in the server
-configuration.
+server with PHP 8 and make `data/` writable. `stats.php` shows the summary. It
+is public and linked from the tutorial. The log holds only the time, the random
+id and the lesson, no names or IP addresses.
 
 ## License
 

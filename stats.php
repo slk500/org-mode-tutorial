@@ -56,6 +56,8 @@ $when = fn($t) => $t ? date('Y-m-d H:i', strtotime($t)) : '';
     th, td { padding: 6px 10px; text-align: left; border-bottom: 1px solid #1f2633; }
     th { color: #565b66; font-weight: 600; }
     .bar { height: 8px; background: #59c2ff; border-radius: 4px; }
+    a { color: #59c2ff; }
+    p { margin: 0; }
     .yes { color: #7fd962; }
     .mono { font-family: "DejaVu Sans Mono", monospace; }
   </style>
@@ -63,6 +65,8 @@ $when = fn($t) => $t ? date('Y-m-d H:i', strtotime($t)) : '';
 <body>
 <main>
   <h1>Org-mode tutorial: stats</h1>
+  <p>Each visitor is a random id kept in their browser. The log holds no names or IP addresses.
+    <a href="org-mode-tutorial.html">Open the tutorial</a></p>
 
   <div class="cards">
     <div class="card">Visitors<b><?= $total ?></b></div>

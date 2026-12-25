@@ -387,6 +387,15 @@
       font-size: 12px;
       color: var(--muted);
     }
+    .footer {
+      flex-shrink: 0;
+      font-size: 12px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .footer a {
+      color: var(--accent);
+    }
     /* Keystroke visualizer: shows the shortcut that was just used */
     .keyviz {
       margin-top: auto;
@@ -735,6 +744,11 @@
         </div>
       </aside>
     </div>
+
+    <footer class="footer">
+      Free software: <a href="https://github.com/slk500/org-mode-tutorial" target="_blank" rel="noopener">see and change the code on GitHub</a>
+      <span id="stats-link">· <a href="stats.php" target="_blank" rel="noopener">anonymous usage stats</a></span>
+    </footer>
   </div>
 
   <div id="celebrate" class="celebrate" hidden>
@@ -1684,6 +1698,9 @@
     try {
       visitorId = localStorage.orgTutorialId ||= visitorId;
     } catch { /* storage is blocked: a new id on each visit */ }
+
+    // Stats need a server, so there are none for a local file
+    $("stats-link").hidden = location.protocol === "file:";
 
     function track(event, lesson = 0, name = "") {
       if (location.protocol === "file:" || !navigator.sendBeacon) return;
