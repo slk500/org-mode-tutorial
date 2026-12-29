@@ -1,7 +1,7 @@
 # Org mode tutorial
 
 An interactive tutorial for the basics of [Org mode](https://orgmode.org/),
-in the browser. No Emacs needed.
+in the browser. No Emacs needed. [Check it out online.](https://slawomir-grochowski.com/apps/org-mode-tutorial/)
 
 You edit a small document with the real Org shortcuts, and each step is
 checked as you do it. There are eight short lessons:
