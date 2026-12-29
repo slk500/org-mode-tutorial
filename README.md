@@ -31,6 +31,13 @@ server with PHP 8 and make `data/` writable. `stats.php` shows the summary. It
 is public and linked from the tutorial. The log holds only the time, the random
 id and the lesson, no names or IP addresses.
 
+## Contributing
+
+Feel free to modify the tutorial and make it your own. Ideas for new lessons
+and improvements are very welcome:
+[open an issue](https://github.com/slk500/org-mode-tutorial/issues) or send a
+pull request.
+
 ## License
 
 Copyright (C) 2026 Slawomir Grochowski
